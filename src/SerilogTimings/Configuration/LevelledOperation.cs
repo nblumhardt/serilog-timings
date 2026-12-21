@@ -50,7 +50,9 @@ namespace SerilogTimings.Configuration
                 "", Array.Empty<object>(),
                 CompletionBehaviour.Silent,
                 LogEventLevel.Fatal,
-                LogEventLevel.Fatal));
+                LogEventLevel.Fatal,
+                null,
+                () => { }));
 
         /// <summary>
         /// Begin a new timed operation. The return value must be completed using <see cref="Operation.Complete()"/>,

@@ -63,7 +63,7 @@ namespace SerilogTimings
         readonly long _start;
         long? _stop;
 
-        readonly IDisposable? _popContext;
+        readonly Action _popContext;
         CompletionBehaviour _completionBehaviour;
         readonly LogEventLevel _completionLevel;
         readonly LogEventLevel _abandonmentLevel;
@@ -73,6 +73,14 @@ namespace SerilogTimings
         internal Operation(ILogger target, string messageTemplate, object[] args,
             CompletionBehaviour completionBehaviour, LogEventLevel completionLevel, LogEventLevel abandonmentLevel,
             TimeSpan? warningThreshold = null)
+            : this(target, messageTemplate, args, completionBehaviour, completionLevel, abandonmentLevel, warningThreshold,
+                LogContext.PushProperty(nameof(Properties.OperationId), Guid.NewGuid()).Dispose)
+        {
+        }
+
+        internal Operation(ILogger target, string messageTemplate, object[] args,
+            CompletionBehaviour completionBehaviour, LogEventLevel completionLevel, LogEventLevel abandonmentLevel,
+            TimeSpan? warningThreshold, Action popContext)
         {
             _target = target ?? throw new ArgumentNullException(nameof(target));
             _messageTemplate = messageTemplate ?? throw new ArgumentNullException(nameof(messageTemplate));
@@ -81,12 +89,7 @@ namespace SerilogTimings
             _completionLevel = completionLevel;
             _abandonmentLevel = abandonmentLevel;
             _warningThreshold = warningThreshold;
-            // An operation that starts out silent is the no-op shared by every caller of LevelledOperation.None.  It
-            // must not touch the LogContext: the handle that pops a push restores the context as it was when pushed,
-            // so disposing a shared one would reset each caller's context to that of whichever caller created it.
-            _popContext = completionBehaviour == CompletionBehaviour.Silent
-                ? null
-                : LogContext.PushProperty(nameof(Properties.OperationId), Guid.NewGuid());
+            _popContext = popContext ?? throw new ArgumentNullException(nameof(popContext));
             _start = GetTimestamp();
         }
 
@@ -272,7 +275,7 @@ namespace SerilogTimings
 
         void PopLogContext()
         {
-            _popContext?.Dispose();
+            _popContext();
         }
 
         void Write(ILogger target, LogEventLevel level, string outcome)
